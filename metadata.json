@@ -1,0 +1,6 @@
+{
+  "name": "Alderbrook Academy",
+  "description": "School website featuring a managed Home image slider, public Teachers directory, and Firebase-backed Admin control panel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

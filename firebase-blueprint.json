@@ -1,0 +1,194 @@
+{
+  "entities": {
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global school website configuration controlled by administrators.",
+      "type": "object",
+      "properties": {
+        "schoolName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Official display name of the school shown in the header and footer."
+        },
+        "sliderAutoplay": {
+          "type": "boolean",
+          "description": "Whether the Home page image slider advances automatically."
+        },
+        "sliderIntervalSec": {
+          "type": "integer",
+          "description": "Seconds between automatic slide transitions (between 3 and 30)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last settings update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator who last updated settings."
+        }
+      },
+      "required": ["schoolName", "sliderAutoplay", "sliderIntervalSec", "updatedAt", "updatedBy"]
+    },
+    "Slide": {
+      "title": "Slide",
+      "description": "An image slide displayed in the Home page hero slider.",
+      "type": "object",
+      "properties": {
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "pattern": "^(https?://[^\\s]+|/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp))$",
+          "description": "Public HTTPS/HTTP URL or bundled local campus asset path."
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Optional brief caption or alt description for the slide."
+        },
+        "order": {
+          "type": "integer",
+          "description": "Zero-based display order in the Home slider (0 to 10000)."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Controls whether the slide is published on the public Home page."
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator who created the slide."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the slide was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the slide was last modified."
+        }
+      },
+      "required": ["imageUrl", "caption", "order", "isActive", "authorId", "createdAt", "updatedAt"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Public faculty directory entry showing photo, name, and contact.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Full display name of the teacher."
+        },
+        "contact": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Public school contact email, phone number, or extension."
+        },
+        "photoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2048,
+          "pattern": "^(|https?://[^\\s]+|/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp))$",
+          "description": "Portrait image URL or bundled faculty asset path; may be empty for fallback."
+        },
+        "order": {
+          "type": "integer",
+          "description": "Display order in the Teachers directory (0 to 10000)."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Controls whether the teacher is visible on the public Teachers page."
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator who created the record."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the record was last updated."
+        }
+      },
+      "required": ["name", "contact", "photoUrl", "order", "isActive", "authorId", "createdAt", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized administrator entry granting write access to school content.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Email address of the administrator for display in the control panel."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "Optional display label for the administrator."
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the admin who granted access."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["uid", "email", "displayName", "addedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Global site settings document (specifically /settings/site)."
+    },
+    "/slides/{slideId}": {
+      "schema": { "$ref": "#/entities/Slide" },
+      "description": "Home page slider images ordered by the order field."
+    },
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "School faculty directory entries displaying photo, name, and contact."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Verified administrators allowed to manage slides, teachers, and settings."
+    }
+  }
+}

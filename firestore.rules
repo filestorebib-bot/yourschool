@@ -1,0 +1,223 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'filestore.bib@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidImageUrl(url) {
+      return url is string
+        && url.size() >= 1
+        && url.size() <= 2048
+        && url.matches('^(https?://[^\\s]+|/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp))$');
+    }
+
+    function isValidOptionalPhotoUrl(url) {
+      return url is string
+        && url.size() <= 2048
+        && (url == '' || url.matches('^(https?://[^\\s]+|/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp))$'));
+    }
+
+    function isValidSiteSettings(data) {
+      return data.schoolName is string
+        && data.schoolName.size() >= 1
+        && data.schoolName.size() <= 80
+        && data.sliderAutoplay is bool
+        && data.sliderIntervalSec is int
+        && data.sliderIntervalSec >= 3
+        && data.sliderIntervalSec <= 30
+        && data.updatedAt is timestamp
+        && data.updatedBy is string
+        && isValidId(data.updatedBy);
+    }
+
+    function isValidSlide(data) {
+      return isValidImageUrl(data.imageUrl)
+        && data.caption is string
+        && data.caption.size() <= 120
+        && data.order is int
+        && data.order >= 0
+        && data.order <= 10000
+        && data.isActive is bool
+        && data.authorId is string
+        && isValidId(data.authorId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeacher(data) {
+      return data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 100
+        && data.contact is string
+        && data.contact.size() >= 1
+        && data.contact.size() <= 160
+        && isValidOptionalPhotoUrl(data.photoUrl)
+        && data.order is int
+        && data.order >= 0
+        && data.order <= 10000
+        && data.isActive is bool
+        && data.authorId is string
+        && isValidId(data.authorId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMember(data, docId) {
+      return data.uid is string
+        && data.uid == docId
+        && isValidId(data.uid)
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.displayName is string
+        && data.displayName.size() <= 100
+        && data.addedBy is string
+        && isValidId(data.addedBy)
+        && data.createdAt is timestamp;
+    }
+
+    // Global school settings (/settings/site)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'site';
+      allow list: if false;
+
+      allow create: if isValidId(settingId)
+        && settingId == 'site'
+        && isVerified()
+        && isValidSiteSettings(incoming())
+        && incoming().keys().hasAll(['schoolName', 'sliderAutoplay', 'sliderIntervalSec', 'updatedAt', 'updatedBy'])
+        && incoming().keys().hasOnly(['schoolName', 'sliderAutoplay', 'sliderIntervalSec', 'updatedAt', 'updatedBy'])
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && isAdmin();
+
+      allow update: if isValidSiteSettings(incoming())
+        && isValidId(settingId)
+        && settingId == 'site'
+        && isVerified()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['schoolName', 'sliderAutoplay', 'sliderIntervalSec', 'updatedAt', 'updatedBy'])
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && isAdmin();
+
+      allow delete: if false;
+    }
+
+    // Home page image slides (/slides/{slideId})
+    match /slides/{slideId} {
+      allow get: if isValidId(slideId) && (existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+
+      allow create: if isValidId(slideId)
+        && isVerified()
+        && isValidSlide(incoming())
+        && incoming().keys().hasAll(['imageUrl', 'caption', 'order', 'isActive', 'authorId', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['imageUrl', 'caption', 'order', 'isActive', 'authorId', 'createdAt', 'updatedAt'])
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidSlide(incoming())
+        && isValidId(slideId)
+        && isVerified()
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['imageUrl', 'caption', 'order', 'isActive', 'updatedAt'])
+        && isAdmin();
+
+      allow delete: if isValidId(slideId) && isAdmin();
+    }
+
+    // School teachers directory (/teachers/{teacherId})
+    // Note: contact is intentionally public as requested for the public Teachers page.
+    match /teachers/{teacherId} {
+      allow get: if isValidId(teacherId) && (existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+
+      allow create: if isValidId(teacherId)
+        && isVerified()
+        && isValidTeacher(incoming())
+        && incoming().keys().hasAll(['name', 'contact', 'photoUrl', 'order', 'isActive', 'authorId', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['name', 'contact', 'photoUrl', 'order', 'isActive', 'authorId', 'createdAt', 'updatedAt'])
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidTeacher(incoming())
+        && isValidId(teacherId)
+        && isVerified()
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'contact', 'photoUrl', 'order', 'isActive', 'updatedAt'])
+        && isAdmin();
+
+      allow delete: if isValidId(teacherId) && isAdmin();
+    }
+
+    // Authorized administrators (/admins/{adminId})
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (
+        (isVerified() && request.auth.uid == adminId) || isAdmin()
+      );
+      allow list: if isAdmin();
+
+      allow create: if isValidId(adminId)
+        && isVerified()
+        && isValidAdminMember(incoming(), adminId)
+        && incoming().keys().hasAll(['uid', 'email', 'displayName', 'addedBy', 'createdAt'])
+        && incoming().keys().hasOnly(['uid', 'email', 'displayName', 'addedBy', 'createdAt'])
+        && incoming().addedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update: if isValidAdminMember(incoming(), adminId)
+        && isValidId(adminId)
+        && isVerified()
+        && incoming().uid == existing().uid
+        && incoming().addedBy == existing().addedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName'])
+        && isAdmin();
+
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+  }
+}
