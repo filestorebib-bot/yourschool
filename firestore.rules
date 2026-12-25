@@ -37,17 +37,39 @@ service cloud.firestore {
       );
     }
 
-    function isValidImageUrl(url) {
+    function isValidDataImageUrl(url) {
+      return url is string
+        && url.size() >= 30
+        && url.size() <= 750000
+        && (
+          url[0:23] == 'data:image/jpeg;base64,'
+          || url[0:22] == 'data:image/png;base64,'
+          || url[0:23] == 'data:image/webp;base64,'
+        );
+    }
+
+    function isValidPathOrUrl(url) {
       return url is string
         && url.size() >= 1
         && url.size() <= 2048
-        && url.matches('^(https?://[^\\s]+|/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp))$');
+        && !url.matches('.*\\.\\..*')
+        && (
+          url.matches('^https?://[^\\s]+$')
+          || url.matches('^/[a-zA-Z0-9._/%\\-]+$')
+          || url.matches('^[a-zA-Z0-9._-]+/[a-zA-Z0-9._/@%\\-]+$')
+        );
+    }
+
+    function isValidImageUrl(url) {
+      return isValidDataImageUrl(url) || isValidPathOrUrl(url);
     }
 
     function isValidOptionalPhotoUrl(url) {
-      return url is string
-        && url.size() <= 2048
-        && (url == '' || url.matches('^(https?://[^\\s]+|/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp))$'));
+      return url is string && (url == '' || isValidImageUrl(url));
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
     }
 
     function isValidSiteSettings(data) {
@@ -58,6 +80,23 @@ service cloud.firestore {
         && data.sliderIntervalSec is int
         && data.sliderIntervalSec >= 3
         && data.sliderIntervalSec <= 30
+        && isOptionalString(data, 'tagline', 160)
+        && isOptionalString(data, 'establishedYear', 20)
+        && isOptionalString(data, 'aboutText', 2500)
+        && isOptionalString(data, 'vision', 600)
+        && isOptionalString(data, 'mission', 600)
+        && isOptionalString(data, 'principalName', 100)
+        && isOptionalString(data, 'principalTitle', 80)
+        && isOptionalString(data, 'principalMessage', 2000)
+        && (!('principalPhotoUrl' in data) || isValidOptionalPhotoUrl(data.principalPhotoUrl))
+        && isOptionalString(data, 'address', 200)
+        && isOptionalString(data, 'phone', 80)
+        && isOptionalString(data, 'email', 160)
+        && isOptionalString(data, 'officeHours', 120)
+        && isOptionalString(data, 'studentsCount', 20)
+        && isOptionalString(data, 'facultyCount', 20)
+        && isOptionalString(data, 'programsCount', 20)
+        && isOptionalString(data, 'yearsCount', 20)
         && data.updatedAt is timestamp
         && data.updatedBy is string
         && isValidId(data.updatedBy);
@@ -81,6 +120,7 @@ service cloud.firestore {
       return data.name is string
         && data.name.size() >= 1
         && data.name.size() <= 100
+        && isOptionalString(data, 'role', 80)
         && data.contact is string
         && data.contact.size() >= 1
         && data.contact.size() <= 160
@@ -93,6 +133,80 @@ service cloud.firestore {
         && isValidId(data.authorId)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidNotice(data) {
+      return data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 140
+        && data.body is string
+        && data.body.size() >= 1
+        && data.body.size() <= 3000
+        && data.category is string
+        && data.category in ['General', 'Exam', 'Holiday', 'Admission', 'Event']
+        && data.date is string
+        && data.date.size() >= 8
+        && data.date.size() <= 20
+        && data.isPinned is bool
+        && data.isActive is bool
+        && data.authorId is string
+        && isValidId(data.authorId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGalleryItem(data) {
+      return isValidImageUrl(data.imageUrl)
+        && data.title is string
+        && data.title.size() <= 100
+        && data.category is string
+        && data.category in ['Campus', 'Events', 'Academics', 'Sports']
+        && data.order is int
+        && data.order >= 0
+        && data.order <= 10000
+        && data.isActive is bool
+        && data.authorId is string
+        && isValidId(data.authorId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProgram(data) {
+      return data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 100
+        && data.level is string
+        && data.level.size() >= 1
+        && data.level.size() <= 60
+        && data.description is string
+        && data.description.size() >= 1
+        && data.description.size() <= 500
+        && data.order is int
+        && data.order >= 0
+        && data.order <= 10000
+        && data.isActive is bool
+        && data.authorId is string
+        && isValidId(data.authorId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return data.senderName is string
+        && data.senderName.size() >= 1
+        && data.senderName.size() <= 100
+        && data.senderContact is string
+        && data.senderContact.size() >= 1
+        && data.senderContact.size() <= 160
+        && data.subject is string
+        && data.subject.size() >= 1
+        && data.subject.size() <= 120
+        && data.body is string
+        && data.body.size() >= 1
+        && data.body.size() <= 2000
+        && data.status is string
+        && data.status in ['unread', 'read']
+        && data.createdAt is timestamp;
     }
 
     function isValidAdminMember(data, docId) {
@@ -120,7 +234,12 @@ service cloud.firestore {
         && isVerified()
         && isValidSiteSettings(incoming())
         && incoming().keys().hasAll(['schoolName', 'sliderAutoplay', 'sliderIntervalSec', 'updatedAt', 'updatedBy'])
-        && incoming().keys().hasOnly(['schoolName', 'sliderAutoplay', 'sliderIntervalSec', 'updatedAt', 'updatedBy'])
+        && incoming().keys().hasOnly([
+          'schoolName', 'sliderAutoplay', 'sliderIntervalSec', 'tagline', 'establishedYear',
+          'aboutText', 'vision', 'mission', 'principalName', 'principalTitle', 'principalMessage',
+          'principalPhotoUrl', 'address', 'phone', 'email', 'officeHours',
+          'studentsCount', 'facultyCount', 'programsCount', 'yearsCount', 'updatedAt', 'updatedBy'
+        ])
         && incoming().updatedAt == request.time
         && incoming().updatedBy == request.auth.uid
         && isAdmin();
@@ -129,7 +248,12 @@ service cloud.firestore {
         && isValidId(settingId)
         && settingId == 'site'
         && isVerified()
-        && incoming().diff(existing()).affectedKeys().hasOnly(['schoolName', 'sliderAutoplay', 'sliderIntervalSec', 'updatedAt', 'updatedBy'])
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'schoolName', 'sliderAutoplay', 'sliderIntervalSec', 'tagline', 'establishedYear',
+          'aboutText', 'vision', 'mission', 'principalName', 'principalTitle', 'principalMessage',
+          'principalPhotoUrl', 'address', 'phone', 'email', 'officeHours',
+          'studentsCount', 'facultyCount', 'programsCount', 'yearsCount', 'updatedAt', 'updatedBy'
+        ])
         && incoming().updatedAt == request.time
         && incoming().updatedBy == request.auth.uid
         && isAdmin();
@@ -137,7 +261,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Home page image slides (/slides/{slideId})
+    // Home page hero slider (/slides/{slideId})
     match /slides/{slideId} {
       allow get: if isValidId(slideId) && (existing().isActive == true || isAdmin());
       allow list: if existing().isActive == true || isAdmin();
@@ -165,7 +289,6 @@ service cloud.firestore {
     }
 
     // School teachers directory (/teachers/{teacherId})
-    // Note: contact is intentionally public as requested for the public Teachers page.
     match /teachers/{teacherId} {
       allow get: if isValidId(teacherId) && (existing().isActive == true || isAdmin());
       allow list: if existing().isActive == true || isAdmin();
@@ -174,7 +297,7 @@ service cloud.firestore {
         && isVerified()
         && isValidTeacher(incoming())
         && incoming().keys().hasAll(['name', 'contact', 'photoUrl', 'order', 'isActive', 'authorId', 'createdAt', 'updatedAt'])
-        && incoming().keys().hasOnly(['name', 'contact', 'photoUrl', 'order', 'isActive', 'authorId', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['name', 'role', 'contact', 'photoUrl', 'order', 'isActive', 'authorId', 'createdAt', 'updatedAt'])
         && incoming().authorId == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
@@ -186,10 +309,117 @@ service cloud.firestore {
         && incoming().authorId == existing().authorId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'contact', 'photoUrl', 'order', 'isActive', 'updatedAt'])
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'contact', 'photoUrl', 'order', 'isActive', 'updatedAt'])
         && isAdmin();
 
       allow delete: if isValidId(teacherId) && isAdmin();
+    }
+
+    // Notice Board (/notices/{noticeId})
+    match /notices/{noticeId} {
+      allow get: if isValidId(noticeId) && (existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+
+      allow create: if isValidId(noticeId)
+        && isVerified()
+        && isValidNotice(incoming())
+        && incoming().keys().hasAll(['title', 'body', 'category', 'date', 'isPinned', 'isActive', 'authorId', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['title', 'body', 'category', 'date', 'isPinned', 'isActive', 'authorId', 'createdAt', 'updatedAt'])
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidNotice(incoming())
+        && isValidId(noticeId)
+        && isVerified()
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'date', 'isPinned', 'isActive', 'updatedAt'])
+        && isAdmin();
+
+      allow delete: if isValidId(noticeId) && isAdmin();
+    }
+
+    // Photo Gallery (/gallery/{itemId})
+    match /gallery/{itemId} {
+      allow get: if isValidId(itemId) && (existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+
+      allow create: if isValidId(itemId)
+        && isVerified()
+        && isValidGalleryItem(incoming())
+        && incoming().keys().hasAll(['imageUrl', 'title', 'category', 'order', 'isActive', 'authorId', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['imageUrl', 'title', 'category', 'order', 'isActive', 'authorId', 'createdAt', 'updatedAt'])
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidGalleryItem(incoming())
+        && isValidId(itemId)
+        && isVerified()
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['imageUrl', 'title', 'category', 'order', 'isActive', 'updatedAt'])
+        && isAdmin();
+
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // Academic Programs (/programs/{programId})
+    match /programs/{programId} {
+      allow get: if isValidId(programId) && (existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+
+      allow create: if isValidId(programId)
+        && isVerified()
+        && isValidProgram(incoming())
+        && incoming().keys().hasAll(['title', 'level', 'description', 'order', 'isActive', 'authorId', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['title', 'level', 'description', 'order', 'isActive', 'authorId', 'createdAt', 'updatedAt'])
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidProgram(incoming())
+        && isValidId(programId)
+        && isVerified()
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'level', 'description', 'order', 'isActive', 'updatedAt'])
+        && isAdmin();
+
+      allow delete: if isValidId(programId) && isAdmin();
+    }
+
+    // Visitor Contact Messages (/messages/{messageId}) — private PII, admin-read only
+    match /messages/{messageId} {
+      allow get: if isValidId(messageId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(messageId)
+        && isValidContactMessage(incoming())
+        && incoming().keys().hasAll(['senderName', 'senderContact', 'subject', 'body', 'status', 'createdAt'])
+        && incoming().keys().hasOnly(['senderName', 'senderContact', 'subject', 'body', 'status', 'createdAt'])
+        && incoming().status == 'unread'
+        && incoming().createdAt == request.time;
+
+      allow update: if isValidContactMessage(incoming())
+        && isValidId(messageId)
+        && isVerified()
+        && incoming().senderName == existing().senderName
+        && incoming().senderContact == existing().senderContact
+        && incoming().subject == existing().subject
+        && incoming().body == existing().body
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+        && isAdmin();
+
+      allow delete: if isValidId(messageId) && isAdmin();
     }
 
     // Authorized administrators (/admins/{adminId})

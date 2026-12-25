@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { User } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Search, User } from 'lucide-react';
 import type { TeacherRecord } from '../lib/schoolData';
+import { resolvePhotoSrc } from '../lib/imageHelpers';
 
 interface TeachersPageProps {
   teachers: TeacherRecord[];
@@ -35,20 +36,43 @@ export function TeachersPage({
   onOpenAdmin,
 }: TeachersPageProps) {
   const [brokenPhotos, setBrokenPhotos] = useState<Record<string, boolean>>({});
+  const [search, setSearch] = useState('');
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return teachers;
+    return teachers.filter(
+      (t) =>
+        t.name.toLowerCase().includes(q) ||
+        (t.role || '').toLowerCase().includes(q) ||
+        t.contact.toLowerCase().includes(q),
+    );
+  }, [teachers, search]);
 
   return (
     <main className="min-h-[calc(100svh-73px)] bg-[#FBF9F5]">
       <div className="max-w-6xl mx-auto px-6 sm:px-10 py-14 sm:py-20">
-        <header className="border-b border-[#E5DFD5] pb-8 mb-12 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <header className="border-b border-[#E5DFD5] pb-8 mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <h1 className="font-serif text-4xl sm:text-5xl font-medium tracking-tight text-[#1C1917] text-balance">
+            <h1 className="font-serif text-4xl sm:text-5xl font-medium tracking-tight text-[#1C1917]">
               Teachers
             </h1>
+            <p className="text-sm text-[#57534E] mt-2">
+              Meet our dedicated educators and department faculty.
+            </p>
           </div>
           {!loading && teachers.length > 0 && (
-            <p className="font-mono text-xs text-[#78716C] tabular-nums whitespace-nowrap shrink-0">
-              {teachers.length} {teachers.length === 1 ? 'faculty member' : 'faculty members'}
-            </p>
+            <div className="relative w-full sm:w-64 shrink-0">
+              <Search className="w-4 h-4 text-[#78716C] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search teachers..."
+                aria-label="Search teachers"
+                className="w-full pl-9 pr-3 py-2 text-xs border border-[#E5DFD5] bg-white focus:outline-none focus:border-[#16325B]"
+              />
+            </div>
           )}
         </header>
 
@@ -76,14 +100,18 @@ export function TeachersPage({
             <button
               type="button"
               onClick={onOpenAdmin}
-              className="px-5 py-2.5 text-sm font-medium bg-[#1E3A5F] text-white hover:bg-[#162B47] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-5 py-2.5 text-sm font-medium bg-[#16325B] text-white hover:bg-[#0F2442] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Open Admin Panel
             </button>
           </div>
+        ) : filtered.length === 0 ? (
+          <div className="border border-[#E5DFD5] bg-white p-12 text-center text-sm text-[#78716C]">
+            No teachers match your search.
+          </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-12">
-            {teachers.map((teacher) => {
+            {filtered.map((teacher) => {
               const showFallback = !teacher.photoUrl || Boolean(brokenPhotos[teacher.id]);
               const contactText = teacher.contact.trim();
 
@@ -98,7 +126,7 @@ export function TeachersPage({
                       </div>
                     ) : (
                       <img
-                        src={teacher.photoUrl}
+                        src={resolvePhotoSrc(teacher.photoUrl)}
                         alt={teacher.name}
                         referrerPolicy="no-referrer"
                         onError={() =>
@@ -112,26 +140,32 @@ export function TeachersPage({
                     )}
                   </div>
 
-                  <h2 className="font-serif text-2xl font-medium text-[#1C1917] leading-snug mb-1.5">
+                  <h2 className="font-serif text-2xl font-medium text-[#1C1917] leading-snug">
                     {teacher.name}
                   </h2>
+
+                  {teacher.role && (
+                    <p className="text-xs font-medium text-[#9A6A10] mt-0.5 mb-1">
+                      {teacher.role}
+                    </p>
+                  )}
 
                   {isPureEmail(contactText) ? (
                     <a
                       href={`mailto:${contactText}`}
-                      className="text-sm text-[#57534E] hover:text-[#1E3A5F] underline-offset-4 hover:underline break-words transition-colors"
+                      className="text-sm text-[#57534E] hover:text-[#16325B] underline-offset-4 hover:underline break-words transition-colors mt-1"
                     >
                       {contactText}
                     </a>
                   ) : isPurePhone(contactText) ? (
                     <a
                       href={`tel:${contactText.replace(/[^\d+]/g, '')}`}
-                      className="text-sm text-[#57534E] hover:text-[#1E3A5F] underline-offset-4 hover:underline tabular-nums transition-colors"
+                      className="text-sm text-[#57534E] hover:text-[#16325B] underline-offset-4 hover:underline tabular-nums transition-colors mt-1"
                     >
                       {contactText}
                     </a>
                   ) : (
-                    <p className="text-sm text-[#57534E] leading-relaxed break-words">
+                    <p className="text-sm text-[#57534E] leading-relaxed break-words mt-1">
                       {contactText}
                     </p>
                   )}

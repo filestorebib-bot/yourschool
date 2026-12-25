@@ -5,6 +5,7 @@ import {
   type SiteSettings,
   type SlideRecord,
 } from '../lib/schoolData';
+import { resolvePhotoSrc } from '../lib/imageHelpers';
 
 interface HomeSliderProps {
   slides: SlideRecord[];
@@ -151,7 +152,7 @@ export function HomeSlider({
               </div>
             ) : (
               <img
-                src={slide.imageUrl}
+                src={resolvePhotoSrc(slide.imageUrl)}
                 alt={slide.caption || `${settings.schoolName} slide ${idx + 1}`}
                 referrerPolicy="no-referrer"
                 onError={() =>
